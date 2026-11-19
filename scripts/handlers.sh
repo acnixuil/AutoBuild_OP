@@ -298,6 +298,15 @@ handle_argon() {
   return 0
 }
 
+# Carbon 的自定义 logo 在 /www/luci-static/carbon/custom/logo.<ext>，主题自己按规则挑第一张存在的，命中后
+# 侧栏、登录页、favicon、概览一起换；编译期把图放成 logo.gif 等于界面里已经上传过。
+check_carbon_logo() { [ -d "./luci-theme-carbon" ]; }
+handle_carbon_logo() {
+  local dir="./luci-theme-carbon/root/www/luci-static/carbon/custom"
+  mkdir -p "$dir" && cp -f "$GITHUB_WORKSPACE/images/router_logo.gif" "$dir/logo.gif" &&
+    echo "  已预置自定义 logo：$dir/logo.gif"
+}
+
 handle_syspatch() {
   cd "$GITHUB_WORKSPACE/openwrt/" || return 1
   local zt_menu="feeds/luci/applications/luci-app-zerotier/root/usr/share/luci/menu.d/luci-app-zerotier.json"
@@ -329,6 +338,7 @@ run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
 run_step "Argon 样式"   check_argon        handle_argon        optional
+run_step "Carbon logo"  check_carbon_logo  handle_carbon_logo  optional
 run_step "系统修补"     true               handle_syspatch     required
 
 summary
