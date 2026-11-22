@@ -274,16 +274,27 @@ handle_lucky() {
   cp -f "$PATCH_DIR/lucky/luckyuci" ./lucky/files/luckyuci || return 1
   sed -i 's#^DEFAULT_CONFIG_DIR=.*#DEFAULT_CONFIG_DIR=/etc/lucky#' ./lucky/files/lucky.init || return 1
   grep -q 'LUCKY_PRODUCT:=xiaojv' ./lucky/Makefile || return 1
-  grep -q 'PKG_VERSION:=3.8.0' ./lucky/Makefile || return 1
   grep -q "configdir '/etc/lucky'" ./lucky/files/luckyuci || return 1
   grep -q '^DEFAULT_CONFIG_DIR=/etc/lucky$' ./lucky/files/lucky.init || return 1
 
-  local newest
-  newest=$(curl -fsSL https://release.66666.host/ 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+(\.[0-9]+)?' | sort -uV | tail -n 1)
-  newest="${newest#v}"
-  if [ -n "$newest" ] && [ "$newest" != "3.8.0" ] && [ "$(printf '%s\n%s\n' 3.8.0 "$newest" | sort -V | tail -n 1)" = "$newest" ]; then
-    echo "::warning::Lucky 发布站已有 ${newest}，本次仍编 3.8.0；升级只需改 patch/lucky/Makefile 的 PKG_VERSION 与两行 PKG_HASH"
-  fi
+  # 发布站会归档老版本，所以版本号和校验和每次都现取：最新三版里挑第一个 checksums 齐全的
+  local site='https://release.66666.host'
+  local page ver sums hash_arm64 hash_x86
+  page=$(curl -fsSL "$site/" || true)
+  for ver in $(printf '%s' "$page" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -uVr | sed -n '1,3p'); do
+    ver="${ver#v}"
+    sums=$(curl -fsSL "$site/v$ver/${ver}_xiaojv/checksums.txt" | tr -d '\r' || true)
+    hash_arm64=$(printf '%s\n' "$sums" | sed -n "s#^\([0-9a-f]\{64\}\)  lucky_${ver}_Linux_arm64_xiaojv\.tar\.gz\$#\1#p")
+    hash_x86=$(printf '%s\n' "$sums" | sed -n "s#^\([0-9a-f]\{64\}\)  lucky_${ver}_Linux_x86_64_xiaojv\.tar\.gz\$#\1#p")
+    [ -n "$hash_arm64" ] && [ -n "$hash_x86" ] && break
+    ver=''
+  done
+  [ -n "$ver" ] || { echo "  ✗ 发布站上找不到 checksums 齐全的版本"; return 1; }
+
+  sed -i "s#^PKG_VERSION:=.*#PKG_VERSION:=$ver#" ./lucky/Makefile || return 1
+  sed -i "s#__LUCKY_HASH_ARM64__#$hash_arm64#; s#__LUCKY_HASH_X86_64__#$hash_x86#" ./lucky/Makefile || return 1
+  if grep -q '__LUCKY_' ./lucky/Makefile; then echo "  ✗ Makefile 里还有未替换的占位符"; return 1; fi
+  echo "  Lucky 版本 $ver（arm64 与 x86_64 校验和已按发布站写入）"
 
   return 0
 }

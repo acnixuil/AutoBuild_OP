@@ -4,7 +4,8 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=lucky
 LUCKY_PRODUCT:=xiaojv
-PKG_VERSION:=3.8.0
+# 版本号和下面两行校验和由 scripts/handlers.sh 每次从发布站取，不要写死
+PKG_VERSION:=__LUCKY_VER__
 PKG_RELEASE:=1
 
 PKG_LICENSE:=MIT
@@ -53,9 +54,9 @@ PKG_SOURCE:=lucky_$(PKG_VERSION)_Linux_$(LUCKY_ARCH)_$(LUCKY_PRODUCT).tar.gz
 PKG_SOURCE_URL:=https://release.66666.host/v$(PKG_VERSION)/$(PKG_VERSION)_$(LUCKY_PRODUCT) \
 	https://lucky666.cn/release/v$(PKG_VERSION)/$(PKG_VERSION)_$(LUCKY_PRODUCT)
 ifeq ($(ARCH),aarch64)
-  PKG_HASH:=78639740538c03ad2b124020b60637bfa1b41ece2a3ddcc44a4e6f9f10c19211
+  PKG_HASH:=__LUCKY_HASH_ARM64__
 else ifeq ($(ARCH),x86_64)
-  PKG_HASH:=616414f7a0c0cecb5eb268f90a5992440dcd9c005d3153e4c84688907f7553f3
+  PKG_HASH:=__LUCKY_HASH_X86_64__
 else
   PKG_HASH:=skip
 endif

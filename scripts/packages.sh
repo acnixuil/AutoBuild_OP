@@ -77,7 +77,7 @@ git clone --depth=1 --single-branch -b master https://github.com/acnixuil/luci-a
 
 # --- Lucky ---
 # 内核和前端分属两个仓库：内核取官方 gdy666 的 lucky/，前端取 sirpdboy 的 luci-app-lucky/。
-# 内核版本由 patch/lucky/Makefile 钉死（3.8.0 xiaojv），这里只负责把源码目录摆到位。
+# 内核版本与校验和由 handlers.sh 每次从发布站现取（防版本被归档），这里只负责摆好源码目录。
 section "Lucky 内核与前端"
 
 git_sparse_clone main https://github.com/gdy666/luci-app-lucky lucky
