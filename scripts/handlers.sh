@@ -44,6 +44,8 @@ echo "当前架构为 ${ARCH}/${_arch_raw:-$ARCH}（来源：${_arch_src}）"
 ARCH="${ARCH:-unknown}"
 PKG_PATCH="$GITHUB_WORKSPACE/openwrt/package"
 PATCH_DIR="$GITHUB_WORKSPACE/patch"
+GH_AUTH=()
+if [ -n "${GH_TOKEN:-}" ]; then GH_AUTH=(-H "Authorization: Bearer $GH_TOKEN"); fi
 
 # ---- 调度器：处理日志、状态、可选/必需 ----
 # run_step <名称> <条件检查函数> <执行函数> [required]
@@ -111,7 +113,7 @@ handle_openclash() {
 
   local core_ver
   local core_api
-  core_api=$(curl -fsSL "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" || true)
+  core_api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" || true)
   core_ver=$(printf '%s' "$core_api" | awk -F '"' '{ if (!got) for (i=1;i<=NF;i++) if ($i=="tag_name") { v=$(i+2); got=1; break } } END { print v }')
   echo "OpenClash 核心：mihomo ${core_ver} (${core_arch})"
   [ -n "$core_ver" ] || return 1
@@ -168,7 +170,7 @@ handle_adguard() {
   mkdir -p "./$agh_dir"
   local agh_core
   local agh_api
-  agh_api=$(curl -sL https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest || true)
+  agh_api=$(curl -sL "${GH_AUTH[@]}" https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest || true)
   agh_core=$(printf '%s' "$agh_api" | grep "browser_download_url" | grep -oE "https://[^\"]*AdGuardHome_linux_${ARCH}\.tar\.gz" | sed -n '1p')
   [ -n "$agh_core" ] || return 1
 
@@ -330,7 +332,7 @@ summary() {
 }
 
 cd "$PKG_PATCH" || exit 1
-run_step "OpenClash"    check_openclash    handle_openclash    optional
+run_step "OpenClash"    check_openclash    handle_openclash    required
 run_step "Nikki"        check_nikki        handle_nikki        optional
 run_step "Momo"         check_momo         handle_momo         optional
 run_step "AdGuardHome"  check_adguard      handle_adguard      optional

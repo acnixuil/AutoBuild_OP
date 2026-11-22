@@ -8,7 +8,7 @@ on:
         required: false
         default: "2"
   schedule:
-    - cron: '0 22 * * 5'
+    - cron: '15 0 * * 6'
 
 permissions:
   contents: write

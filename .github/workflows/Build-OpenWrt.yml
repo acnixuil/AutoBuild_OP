@@ -147,6 +147,8 @@ jobs:
           $GITHUB_WORKSPACE/scripts/packages.sh
 
       - name: 加载自定义脚本
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           chmod +x $GITHUB_WORKSPACE/scripts/*.sh $GITHUB_WORKSPACE/$CUSTOM_SCRIPT
           cd $OPENWRT_PATH/package
