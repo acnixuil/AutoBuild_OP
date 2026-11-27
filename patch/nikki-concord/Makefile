@@ -1,14 +1,14 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-nikki-concord
-PKG_VERSION:=0.1.0-r26
-PKG_RELEASE:=1
+PKG_VERSION:=0.1.0
+PKG_RELEASE:=26
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=ParadoxKr
 
 include $(INCLUDE_DIR)/package.mk
 
-NIKKIC_URL:=https://github.com/ParadoxKr/nikki-concord/releases/download/v$(PKG_VERSION)/luci-app-nikki-concord-$(PKG_VERSION)_$(ARCH_PACKAGES).ipk
+NIKKIC_URL:=https://github.com/ParadoxKr/nikki-concord/releases/download/v$(PKG_VERSION)-r$(PKG_RELEASE)/luci-app-nikki-concord-$(PKG_VERSION)-r$(PKG_RELEASE)_$(ARCH_PACKAGES).ipk
 
 define Package/luci-app-nikki-concord
   SECTION:=luci
