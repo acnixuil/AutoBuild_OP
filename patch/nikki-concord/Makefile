@@ -6,6 +6,8 @@ PKG_RELEASE:=26
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=ParadoxKr
 
+RSTRIP:=:
+
 include $(INCLUDE_DIR)/package.mk
 
 NIKKIC_URL:=https://github.com/ParadoxKr/nikki-concord/releases/download/v$(PKG_VERSION)-r$(PKG_RELEASE)/luci-app-nikki-concord-$(PKG_VERSION)-r$(PKG_RELEASE)_$(ARCH_PACKAGES).ipk
