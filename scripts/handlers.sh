@@ -320,6 +320,14 @@ handle_carbon_logo() {
     echo "  已预置自定义 logo：$dir/logo.gif"
 }
 
+check_nikki_concord() { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
+handle_nikki_concord() {
+  [ -f "$PATCH_DIR/nikki-concord/Makefile" ] || return 1
+  mkdir -p ./luci-app-nikki-concord
+  cp -f "$PATCH_DIR/nikki-concord/Makefile" ./luci-app-nikki-concord/Makefile
+  return 0
+}
+
 handle_syspatch() {
   cd "$GITHUB_WORKSPACE/openwrt/" || return 1
   local zt_menu="feeds/luci/applications/luci-app-zerotier/root/usr/share/luci/menu.d/luci-app-zerotier.json"
@@ -345,6 +353,7 @@ summary() {
 cd "$PKG_PATCH" || exit 1
 run_step "OpenClash"    check_openclash    handle_openclash    required
 run_step "Nikki"        check_nikki        handle_nikki        optional
+run_step "Nikki Concord" check_nikki_concord handle_nikki_concord required
 run_step "Momo"         check_momo         handle_momo         optional
 run_step "AdGuardHome"  check_adguard      handle_adguard      optional
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
