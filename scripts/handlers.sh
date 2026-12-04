@@ -324,7 +324,7 @@ check_nikki_concord() { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
 handle_nikki_concord() {
   [ -f "$PATCH_DIR/nikki-concord/Makefile" ] || return 1
   mkdir -p ./luci-app-nikki-concord
-  cp -f "$PATCH_DIR/nikki-concord/Makefile" ./luci-app-nikki-concord/Makefile
+  cp -f "$PATCH_DIR/nikki-concord/"* ./luci-app-nikki-concord/
   local api tag ver rel url
   api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/ParadoxKr/nikki-concord/releases?per_page=10" || true)
   tag=$(printf '%s' "$api" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"v//; s/"$//' | grep -v lgbm | sed -n '1p')

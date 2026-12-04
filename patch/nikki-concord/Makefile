@@ -37,11 +37,7 @@ define Build/Compile
 	gzip -dc $(PKG_BUILD_DIR)/nikkic.ipk | $(HOST_TAR) -C $(PKG_BUILD_DIR) -xf -
 	gzip -dc $(PKG_BUILD_DIR)/data.tar.gz | $(HOST_TAR) -C $(PKG_BUILD_DIR)/root -xf -
 	rm -f $(PKG_BUILD_DIR)/nikkic.ipk $(PKG_BUILD_DIR)/data.tar.gz $(PKG_BUILD_DIR)/control.tar.gz $(PKG_BUILD_DIR)/debian-binary
-	cd $(PKG_BUILD_DIR)/root/usr/libexec/nikkic && \
-	if [ -f concord.gz ]; then \
-		gzip -dc concord.gz > concord && chmod 755 concord && \
-		printf '%s  concord\n' "$$(cat core-revision)" | sha256sum -c - && rm -f concord.gz || { rm -f concord; exit 1; }; \
-	fi
+	sh $(CURDIR)/prep-core.sh $(PKG_BUILD_DIR)/root/usr/libexec/nikkic
 endef
 
 define Package/luci-app-nikki-concord/install
