@@ -7,8 +7,14 @@ DETECTED_HOSTNAME=$(grep -oP "set system.@system\[-1\].hostname='\K[^']+" base-f
 echo " 💻 当前编译固件的主机名检测结果: $DETECTED_HOSTNAME "
 
 # 修改ssid
-sed -i "/htbsscoex=\"1\"/{n; s/ssid=\".*\"/ssid=\"FERN-2.4\"/}" mtk/applications/mtwifi-cfg/files/mtwifi.sh
-sed -i "/htbsscoex=\"0\"/{n; s/ssid=\".*\"/ssid=\"FERN\"/}" mtk/applications/mtwifi-cfg/files/mtwifi.sh
+if [ -f mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc ]; then
+  SSID_FILE=mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc
+  sed -i -e '/htbsscoex: 1/s/ssid: "[^"]*"/ssid: "FERN-2.4"/' -e '/htbsscoex: 0/s/ssid: "[^"]*"/ssid: "FERN"/' "$SSID_FILE"
+else
+  SSID_FILE=mtk/applications/mtwifi-cfg/files/mtwifi.sh
+  sed -i -e '/htbsscoex="1"/{n; s/ssid=".*"/ssid="FERN-2.4"/}' -e '/htbsscoex="0"/{n; s/ssid=".*"/ssid="FERN"/}' "$SSID_FILE"
+fi
+echo " 📶 当前写入的 SSID: $(grep -m3 -oE 'ssid[^,;}]*' "$SSID_FILE" | tr '\n' ' ')"
 
 # 设置ttyd免帐号登录
 sed -i 's/\/bin\/login/\/bin\/login -f root/' ../feeds/packages/utils/ttyd/files/ttyd.config

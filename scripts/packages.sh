@@ -97,14 +97,6 @@ else
     echo ">> 当前固件版本 ($DETECTED_VERSION) < 23.05，跳过 luci-theme-carbon（需要 ucode 版 LuCI）"
 fi
 
-# Vantage 主题与仪表盘：上游支持 25.12 / 24.10，但 app 依赖 ucode-mod-rtnl、ucode-mod-nl80211，
-# 这里只在 25.12 及更新的树里拉，低版本直接跳过
-if [ "$VERSION_NUM" -ge 2512 ]; then
-    log "添加 luci-theme-vantage 与 luci-app-vantage"
-    git_sparse_clone main https://github.com/anothaDev/luci-theme-vantage luci-theme-vantage luci-app-vantage luci-app-vantage-aps luci-app-vantage-traffic luci-app-vantage-tailscale
-else
-    echo ">> 当前固件版本 ($DETECTED_VERSION) < 25.12，跳过 luci-theme-vantage"
-fi
 
 # --- rtp2httpd ---
 # 仓库自带的 Makefile 靠 git 仓库结构取版本，所以用它的 Makefile.versioned 顶替，改成按版本号下载源码包。

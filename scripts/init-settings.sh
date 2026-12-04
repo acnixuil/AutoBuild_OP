@@ -1,8 +1,11 @@
 #!/bin/bash
 
-# Set default theme to luci-theme-argon
-uci set luci.main.mediaurlbase='/luci-static/bootstrap'
-uci commit luci
+# 默认主题：25.12 及以上用 footstrap
+REL=$(sed -n "s/^DISTRIB_RELEASE='\\([0-9]*\\)\..*/\1/p" /etc/openwrt_release)
+if [ "${REL:-0}" -ge 25 ] && [ -d /www/luci-static/footstrap ]; then
+    uci set luci.main.mediaurlbase='/luci-static/footstrap'
+    uci commit luci
+fi
 
 # nikki
 uci set nikki.config.start_delay='2'
