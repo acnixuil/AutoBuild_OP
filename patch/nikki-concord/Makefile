@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-nikki-concord
-PKG_VERSION:=0.1.0
-PKG_RELEASE:=26
+PKG_VERSION:=__NIKKI_VER__
+PKG_RELEASE:=__NIKKI_REL__
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=ParadoxKr
 
@@ -10,7 +10,7 @@ RSTRIP:=:
 
 include $(INCLUDE_DIR)/package.mk
 
-NIKKIC_URL:=https://github.com/ParadoxKr/nikki-concord/releases/download/v$(PKG_VERSION)-r$(PKG_RELEASE)/luci-app-nikki-concord-$(PKG_VERSION)-r$(PKG_RELEASE)_$(ARCH_PACKAGES).ipk
+NIKKIC_URL:=__NIKKI_URL__
 
 define Package/luci-app-nikki-concord
   SECTION:=luci

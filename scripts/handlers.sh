@@ -325,6 +325,22 @@ handle_nikki_concord() {
   [ -f "$PATCH_DIR/nikki-concord/Makefile" ] || return 1
   mkdir -p ./luci-app-nikki-concord
   cp -f "$PATCH_DIR/nikki-concord/Makefile" ./luci-app-nikki-concord/Makefile
+  local api tag ver rel url
+  api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/ParadoxKr/nikki-concord/releases?per_page=10" || true)
+  tag=$(printf '%s' "$api" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"v//; s/"$//' | grep -v lgbm | sed -n '1p')
+  if [ -z "$tag" ]; then
+    echo "  ✗ 取不到 nikki-concord 的 release 标签"
+    return 1
+  fi
+  ver=${tag%-r*}
+  rel=${tag##*-r}
+  url="https://github.com/ParadoxKr/nikki-concord/releases/download/v${tag}/luci-app-nikki-concord-${tag}_\$(ARCH_PACKAGES).ipk"
+  sed -i "s#__NIKKI_VER__#${ver}#; s#__NIKKI_REL__#${rel}#; s#__NIKKI_URL__#${url}#" ./luci-app-nikki-concord/Makefile
+  if grep -q '__NIKKI_' ./luci-app-nikki-concord/Makefile; then
+    echo "  ✗ Makefile 占位符没替换完"
+    return 1
+  fi
+  echo "  Nikki Concord：v${tag}（${ver}-r${rel}）"
   return 0
 }
 
