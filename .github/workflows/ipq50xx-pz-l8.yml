@@ -1,0 +1,348 @@
+name: ipq50xx-pz-l8
+
+# 中国移动 CMCC PZ-L8（IPQ5018 + QCN6122，qualcommax/ipq50xx）NSS 固件。
+# 按单 110MiB rootfs 大分区设计（MIBIB 里 rootfs 从 0x900000 起，长度 0x6E00000），
+# 产物只保留 *-cmcc_pz-l8-squashfs-sysupgrade.bin 与 *-cmcc_pz-l8-squashfs-factory.ubi。
+#
+# 源码链路沿用 https://github.com/Quens/openwrt-ipq50xx-QSDK-NSS：
+#   干净的 openwrt/openwrt 树 + scripts/setup.sh（打 0001~0005 补丁、把 feed/ 注册成
+#   pzl8 feed、拷 openwrt/tree 里上游没有的文件、铺 files/ 覆盖层、写一份 config 种子），
+#   第三方插件走本仓库的 scripts/packages.sh（含 Golang 27.x 运行时），
+#   最后用 ipq50xx/pz-l8.config 覆盖 .config 再 defconfig。
+on:
+  workflow_dispatch:
+    inputs:
+      openwrt_ref:
+        description: "OpenWrt 源码 tag 或 commit"
+        required: false
+        default: "v25.12.6"
+      subnet:
+        description: "默认IP地址: 192.168.[X].1"
+        required: false
+        default: "10"
+      make_release:
+        description: "发布 Release"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  OPENWRT_REF: ${{ github.event.inputs.openwrt_ref || 'v25.12.6' }}
+  SUBNET: ${{ github.event.inputs.subnet || '10' }}
+  TZ: Asia/Shanghai
+  CONFIG_FILE: ipq50xx/pz-l8.config
+  NSS_REPO: https://github.com/Quens/openwrt-ipq50xx-QSDK-NSS.git
+  REPO_URL: https://github.com/openwrt/openwrt
+  DEVICE: cmcc_pz-l8
+  # 只要这两个固件，其余（initramfs、uboot-recovery.fit、packages 等）不打包。
+  FIRMWARE_GLOB: "*cmcc_pz-l8-squashfs-sysupgrade.bin *cmcc_pz-l8-squashfs-factory.ubi"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    env:
+      OPENWRT_PATH: ${{ github.workspace }}/openwrt
+
+    steps:
+      - name: 检查服务器性能
+        run: |
+          echo "CPU 核心数: $(nproc)"
+          echo "CPU 型号: $(awk -F: '/model name/ {print $2; exit}' /proc/cpuinfo)"
+          free -h
+          df -hT
+
+      - name: 记录开始时间
+        id: build_start
+        run: echo "timestamp=$(date +%s)" >> $GITHUB_OUTPUT
+
+      - name: 磁盘清理（轻量）
+        run: |
+          echo "== 清理前 =="; df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL \
+                      /usr/local/share/boost /usr/lib/jvm "$AGENT_TOOLSDIRECTORY" 2>/dev/null || true
+          sudo docker image prune -af || true
+          sudo apt-get clean
+          echo "== 清理后 =="; df -h /
+
+      - name: 初始化编译环境
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo -E apt-get -y update
+          sudo -E apt-get -y install ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib \
+            git gperf haveged help2man intltool jq libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev \
+            libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libreadline-dev libfuse-dev libssl-dev libtool lrzsz \
+            genisoimage msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 python3-pip libpython3-dev qemu-utils \
+            rename rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev \
+            zstd u-boot-tools
+          sudo -E apt-get -y install dos2unix python3-setuptools
+          sudo apt -yqq autoremove --purge
+          sudo apt -yqq clean
+          sudo timedatectl set-timezone "$TZ"
+          for bin in make gcc g++ python3 rsync unzip dtc mkimage; do
+            command -v "$bin" > /dev/null || { echo "缺少构建依赖: $bin"; exit 1; }
+          done
+
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 克隆 OpenWrt 源码
+        run: |
+          git clone --depth=1 -b "$OPENWRT_REF" "$REPO_URL" "$OPENWRT_PATH"
+          echo "OpenWrt: $(git -C "$OPENWRT_PATH" describe --tags --always 2>/dev/null || echo "$OPENWRT_REF")"
+
+      - name: 检出 NSS 固件项目
+        run: |
+          git clone --depth 1 "$NSS_REPO" "$GITHUB_WORKSPACE/pzl8-nss"
+          git -C "$GITHUB_WORKSPACE/pzl8-nss" --no-pager log -1 --format='pzl8-nss %h  %ci  %s'
+
+      - name: 应用 NSS 补丁与 pzl8 feed
+        # setup.sh 做的事：git apply 0001~0005 补丁、把 openwrt/tree 里上游没有的
+        # 文件拷进树、把 feed/ 注册成 src-link pzl8、feeds update/install、
+        # 铺 files/ 覆盖层（init 脚本与 rpcd 插件补可执行位），最后用它的
+        # config/cmcc_pz-l8.config 铺 .config —— 那份随后被本仓库的 pz-l8.config 覆盖。
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/pzl8-nss/scripts/setup.sh"
+          CONFIG=cmcc_pz-l8 "$GITHUB_WORKSPACE/pzl8-nss/scripts/setup.sh" "$OPENWRT_PATH"
+
+      - name: 下载第三方包
+        # 直接跑仓库脚本，不另写一份克隆：里面的「更新 Golang 运行时」用
+        # sbwml/packages_lang_golang 的 27.x 分支顶掉 feeds 自带的 golang，
+        # sing-box / mihomo / nikki 这些都要它；后续的 nikki、luci-theme-footstrap
+        # 等插件也在这里按版本落到 openwrt/package/ 下。
+        run: |
+          chmod +x "$GITHUB_WORKSPACE/scripts/packages.sh"
+          cd "$OPENWRT_PATH/package"
+          "$GITHUB_WORKSPACE/scripts/packages.sh"
+          echo "--- golang 版本 ---"
+          sed -n 's/^PKG_VERSION:=/golang PKG_VERSION=/p' "$OPENWRT_PATH/feeds/packages/lang/golang/golang/Makefile" 2>/dev/null | head -n 1 || \
+            ls -d "$OPENWRT_PATH/feeds/packages/lang/golang"
+
+      - name: 加载自定义脚本
+        # handlers.sh 负责给第三方包补内核/UI：mihomo 核心、sing-box Makefile 改写、
+        # tailscale 二进制、Lucky 版本与校验和、nikki 的 UI 与 geo 数据。
+        # 架构从 .config 或机型 config 的目标平台推，qualcommax 会认成 arm64。
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          chmod +x "$GITHUB_WORKSPACE"/scripts/*.sh
+          cd "$OPENWRT_PATH/package"
+          "$GITHUB_WORKSPACE/scripts/handlers.sh"
+
+      - name: 生成配置与设备变量
+        run: |
+          cp "$GITHUB_WORKSPACE/$CONFIG_FILE" "$OPENWRT_PATH/.config"
+          cd "$OPENWRT_PATH"
+          make defconfig
+
+          DEVICE_TARGET=$(sed -n 's/^CONFIG_TARGET_BOARD="\([^"]*\)"/\1/p' .config)
+          DEVICE_SUBTARGET=$(sed -n 's/^CONFIG_TARGET_SUBTARGET="\([^"]*\)"/\1/p' .config)
+          DEVICE_MODEL=$(sed -n 's/^CONFIG_TARGET_PROFILE="DEVICE_\([^"]*\)"/\1/p' .config)
+          DEVICE_ARCH_PACKAGES=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\([^"]*\)"/\1/p' .config)
+          [ -n "$SUBNET" ] || SUBNET=10
+
+          {
+            echo "DEVICE_TARGET=$DEVICE_TARGET"
+            echo "DEVICE_SUBTARGET=$DEVICE_SUBTARGET"
+            echo "DEVICE_MODEL=$DEVICE_MODEL"
+            echo "DEVICE_ARCH_PACKAGES=$DEVICE_ARCH_PACKAGES"
+            echo "SUBNET=$SUBNET"
+            echo "ARTIFACT_BASE_FINAL=${DEVICE_MODEL}-"
+          } >> $GITHUB_ENV
+
+          echo "板型: $DEVICE_TARGET / $DEVICE_SUBTARGET，型号: $DEVICE_MODEL，Subnet: $SUBNET"
+          grep -E '^CONFIG_TARGET_(BOARD|SUBTARGET|PROFILE)' .config || true
+
+      - name: 校验插件与 NSS 符号
+        # make defconfig 遇到不存在的包名不会报错，只会默默丢掉，所以这一份检查
+        # 既是包名核对也是 NSS 加速链路的兜底：没有 WIFIOFFLOAD，qca-nss-drv 里
+        # 没有 wifili，ath11k.ko 会链接失败；没有 12.5 固件选项，wifili 的
+        # peer-stats ABI 会静默错位。
+        run: |
+          cd "$OPENWRT_PATH"
+          missing=0
+          for sym in \
+            CONFIG_PACKAGE_luci-theme-footstrap \
+            CONFIG_PACKAGE_luci-app-nikki \
+            CONFIG_PACKAGE_nikki \
+            CONFIG_PACKAGE_luci-app-ttyd \
+            CONFIG_PACKAGE_ttyd \
+            CONFIG_PACKAGE_luci-app-wol \
+            CONFIG_PACKAGE_kmod-qca-nss-drv \
+            CONFIG_PACKAGE_kmod-qca-nss-drv-qdisc \
+            CONFIG_PACKAGE_kmod-qca-nss-ecm \
+            CONFIG_PACKAGE_kmod-qca-mcs \
+            CONFIG_PACKAGE_nss-firmware-ipq50xx \
+            CONFIG_NSS_DRV_WIFIOFFLOAD_ENABLE \
+            CONFIG_NSS_FIRMWARE_VERSION_12_5
+          do
+            if grep -q "^${sym}=y" .config; then
+              echo "  ok   $sym"
+            else
+              echo "  MISS $sym"; missing=1
+            fi
+          done
+          [ "$missing" = 0 ] || { echo "::error::config 里的包被 defconfig 丢掉了，多半是包名与 feeds 对不上"; exit 1; }
+
+      - name: 下载源码依赖
+        run: |
+          cd "$OPENWRT_PATH"
+          for attempt in 1 2 3; do
+            if timeout -k 30 30m make download -j"$(nproc)"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "make download 连续失败 3 次" >&2
+              exit 1
+            fi
+            echo "::warning::make download 第 $attempt 次失败，清理残渣后重试"
+            find dl -type f -size -1024c -print -delete
+            sleep $((attempt * 5))
+          done
+
+      - name: 编译固件
+        id: compile
+        run: |
+          cd "$OPENWRT_PATH"
+          mkdir -p files/etc/uci-defaults
+          cp "$GITHUB_WORKSPACE/scripts/init-settings.sh" files/etc/uci-defaults/99-init-settings
+
+          # 默认 LAN 地址改成 192.168.${SUBNET}.1（本机实测的 192.168.10.1 就是 SUBNET=10），
+          # 24.10 起 config_generate 自己会拼 /24 前缀，旧树需要显式带上。
+          CONFIG_GENERATE="package/base-files/files/bin/config_generate"
+          if [ -f "$CONFIG_GENERATE" ] && grep -qF 'ipad/$prefix' "$CONFIG_GENERATE"; then
+            LAN_IP="192.168.${SUBNET}.1/24"
+          else
+            LAN_IP="192.168.${SUBNET}.1"
+          fi
+          sed -i "/exit 0/i uci set network.lan.ipaddr=\"$LAN_IP\"\nuci commit network\n" files/etc/uci-defaults/99-init-settings
+          chmod +x files/etc/uci-defaults/99-init-settings
+          grep -n 'network.lan.ipaddr' files/etc/uci-defaults/99-init-settings
+
+          make -j"$(nproc)" || make -j1 || make -j1 V=s
+          echo "status=success" >> $GITHUB_OUTPUT
+
+      - name: 整理固件
+        if: steps.compile.outputs.status == 'success'
+        run: |
+          set -e
+          rm -rf $OPENWRT_PATH/artifact
+          mkdir -p $OPENWRT_PATH/artifact/{firmware,buildinfo}
+          cd $OPENWRT_PATH/bin/targets/*/*
+          echo "FIRMWARE_PATH=$PWD" >> $GITHUB_ENV
+          echo "KERNEL=$(grep '^kernel' *.manifest | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || echo 'unknown')" >> $GITHUB_ENV
+          echo "DATE=$(date +'%Y-%m-%d %H:%M:%S')" >> $GITHUB_ENV
+
+          # 只要 sysupgrade.bin 与 factory.ubi，initramfs / uboot-recovery.fit 等一律不拷。
+          for f in $FIRMWARE_GLOB; do
+            [ -f "$f" ] || continue
+            cp -f "$f" "$OPENWRT_PATH/artifact/firmware/$(basename "$f")"
+          done
+
+          if [ -z "$(ls -A $OPENWRT_PATH/artifact/firmware)" ]; then
+            echo "没有匹配到任何固件文件，筛选模式: $FIRMWARE_GLOB" >&2
+            ls -l
+            exit 1
+          fi
+
+          tar -czf $OPENWRT_PATH/artifact/buildinfo/buildinfo.tar.gz config.buildinfo feeds.buildinfo version.buildinfo *.manifest 2>/dev/null \
+            || tar -czf $OPENWRT_PATH/artifact/buildinfo/buildinfo.tar.gz *.buildinfo *.manifest 2>/dev/null \
+            || echo "buildinfo 打包跳过"
+
+          ls -lh $OPENWRT_PATH/artifact/firmware/
+          df -hT
+
+      - name: 上传固件到 Artifact
+        if: steps.compile.outputs.status == 'success'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.ARTIFACT_BASE_FINAL }}firmware
+          path: ${{ env.OPENWRT_PATH }}/artifact/firmware/**
+          compression-level: 9
+          if-no-files-found: error
+          overwrite: true
+
+      - name: 上传版本文件到 Artifact
+        if: steps.compile.outputs.status == 'success'
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ env.ARTIFACT_BASE_FINAL }}buildinfo
+          path: ${{ env.OPENWRT_PATH }}/artifact/buildinfo/**
+          compression-level: 9
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: 发布到 Release
+        if: >-
+          steps.compile.outputs.status == 'success' &&
+          (github.event_name != 'workflow_dispatch' || github.event.inputs.make_release == 'true')
+        uses: ncipollo/release-action@main
+        with:
+          name: ${{ env.DEVICE_MODEL }}
+          tag: ${{ env.DEVICE_MODEL }}
+          allowUpdates: true
+          replacesArtifacts: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: ${{ env.OPENWRT_PATH }}/artifact/firmware/*
+          body: |
+            `${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}`
+            `${{ env.REPO_URL }}`
+            `${{ env.OPENWRT_REF }}`
+            `${{ env.KERNEL }}`
+
+      - name: 上传失败日志
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: build-logs
+          path: |
+            ${{ env.OPENWRT_PATH }}/.config
+            ${{ env.OPENWRT_PATH }}/logs/**
+          if-no-files-found: ignore
+          overwrite: true
+
+      - name: Telegram 通知
+        if: steps.compile.outputs.status == 'success'
+        run: |
+          DT=$(date '+%Y-%m-%d %H:%M')
+          DL_LINK="https://github.com/${{ github.repository }}/releases/tag/${DEVICE_MODEL}"
+
+          END_TIME=$(date +%s)
+          START_TIME=${{ steps.build_start.outputs.timestamp }}
+          DURATION_SECONDS=$((END_TIME - START_TIME))
+          DURATION_STR="$((DURATION_SECONDS / 60))分$((DURATION_SECONDS % 60))秒"
+
+          MSG="<b>🎉 OpenWrt 固件构建成功</b>
+
+          <b>设备信息</b>
+          ━━━━━━━━━━━━━━━━━━
+          <b>设备型号:</b> <code>${DEVICE_MODEL}</code>
+          <b>系统架构:</b> ${DEVICE_TARGET} / ${DEVICE_SUBTARGET}
+          <b>内核版本:</b> ${KERNEL}
+          <b>源码分支:</b> ${OPENWRT_REF}
+
+          <b>📦 发布详情</b>
+          ━━━━━━━━━━━━━━━━━━
+          <b>编译时间:</b> $DT
+          <b>总耗时:</b> ${DURATION_STR}
+          <a href='$DL_LINK'><b>点击此处跳转下载页面</b></a>"
+
+          curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" \
+            -d "chat_id=${{ secrets.TELEGRAM_CHAT_ID }}" \
+            -d "parse_mode=HTML" \
+            -d "disable_web_page_preview=true" \
+            --data-urlencode "text=$MSG"
+
+      - name: 失败通知
+        if: failure()
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${{ secrets.TELEGRAM_TOKEN }}/sendMessage" \
+            -d chat_id="${{ secrets.TELEGRAM_CHAT_ID }}" \
+            -d text="❌ 警告！%0A仓库: ${{ github.repository }}%0A任务: ${{ github.workflow }} 运行失败，请及时检查！"
