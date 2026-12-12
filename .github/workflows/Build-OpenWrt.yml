@@ -24,6 +24,11 @@ on:
         required: false
         type: string
         default: "2"
+      hostname:
+        description: "设备默认主机名"
+        required: false
+        type: string
+        default: "OpenWrt"
       extra_feed:
         description: "额外 feed 行，留空则不加"
         required: false
@@ -61,6 +66,7 @@ jobs:
       CUSTOM_SCRIPT: ${{ inputs.custom_script }}
       RENAME_PREFIX: ${{ inputs.rename_prefix }}
       FIRMWARE_GLOB: ${{ inputs.firmware_glob }}
+      DEVICE_HOSTNAME: ${{ inputs.hostname || 'OpenWrt' }}
       TZ: Asia/Shanghai
 
     steps:
@@ -150,6 +156,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # handlers.sh 的「默认 IP」要用；与「生成配置与设备变量」同一取值逻辑
+          SUBNET="${{ github.event.inputs.subnet || inputs.default_subnet }}"
+          export SUBNET
           chmod +x $GITHUB_WORKSPACE/scripts/*.sh $GITHUB_WORKSPACE/$CUSTOM_SCRIPT
           cd $OPENWRT_PATH/package
           $GITHUB_WORKSPACE/scripts/handlers.sh

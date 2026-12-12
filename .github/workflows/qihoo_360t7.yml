@@ -25,3 +25,4 @@ jobs:
       custom_script: "mt798x/custom.sh"
       firmware_glob: "*sysupgrade* *factory*"
       default_subnet: "5"
+      hostname: "openwrt"

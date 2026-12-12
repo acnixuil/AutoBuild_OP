@@ -311,8 +311,7 @@ handle_argon() {
   return 0
 }
 
-# Carbon 的自定义 logo 在 /www/luci-static/carbon/custom/logo.<ext>，主题自己按规则挑第一张存在的，命中后
-# 侧栏、登录页、favicon、概览一起换；编译期把图放成 logo.gif 等于界面里已经上传过。
+# Carbon 自动挑 /www/luci-static/carbon/custom/ 下第一张 logo.*，预置 logo.gif 等同界面里已上传
 check_carbon_logo() { [ -d "./luci-theme-carbon" ]; }
 handle_carbon_logo() {
   local dir="./luci-theme-carbon/root/www/luci-static/carbon/custom"
@@ -354,6 +353,52 @@ handle_syspatch() {
   return 0
 }
 
+# ---- 通用基础项 ----
+CFG_GENERATE="base-files/files/bin/config_generate"
+TTYD_CONF="../feeds/packages/utils/ttyd/files/ttyd.config"
+
+# 只改 24.10/25.12 统一的 `lan) ipad=${ipaddr:-...}`；hanwckf 21.02 按板子分 case（如 x60-new 用 192.168.110.1），
+# 那棵树由 99-init-settings 首启设置 IP，这里不动。
+check_default_ip() {
+  [ -n "${SUBNET:-}" ] && [ -f "$CFG_GENERATE" ] &&
+    grep -q 'lan) ipad=\${ipaddr:-"192\.168\.' "$CFG_GENERATE"
+}
+handle_default_ip() {
+  sed -i -E 's/192\.168\.[0-9]{1,3}\.1/192.168.'"${SUBNET}"'.1/g' "$CFG_GENERATE"
+  grep -oP 'lan\)\s+ipad=\$\{ipaddr:-"\K192\.168\.[0-9]{1,3}\.1(?=")' "$CFG_GENERATE" | head -n 1
+}
+
+check_hostname() { [ -f "$CFG_GENERATE" ]; }
+handle_hostname() {
+  local name="${DEVICE_HOSTNAME:-OpenWrt}"
+  sed -i "s/\(set system.@system\[-1\].hostname=\).*/\1'${name}'/" "$CFG_GENERATE"
+  local h
+  h=$(grep -oP "set system.@system\[-1\].hostname='\K[^']+" "$CFG_GENERATE" | head -n 1)
+  echo "  主机名: ${h:-未匹配到}"
+}
+
+check_ttyd() { [ -f "$TTYD_CONF" ]; }
+handle_ttyd() {
+  sed -i 's#/bin/login#/bin/login -f root#' "$TTYD_CONF"
+  sed -i "/option interface/d" "$TTYD_CONF"
+}
+
+check_branding() { [ -f "base-files/files/etc/openwrt_release" ]; }
+handle_branding() {
+  local stamp
+  stamp=$(TZ=UTC-8 date +'%y.%-m.%-d')
+  if [ "${REPO_BRANCH#*-}" = "23.05" ]; then
+    sed -i "s/DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION=\"OpenWrt R${stamp} (By @COLDFISH build $(TZ=UTC-8 date '+%Y-%m-%d %H:%M'))\"/g" base-files/files/etc/openwrt_release
+    echo "  当前写入的编译时间: $(grep 'DISTRIB_DESCRIPTION' base-files/files/etc/openwrt_release)"
+  else
+    sed -i 's/DISTRIB_DESCRIPTION=.*/DISTRIB_DESCRIPTION="OpenWrt By @COLDFISH"/g' base-files/files/etc/openwrt_release
+    if [ -f "base-files/files/usr/lib/os-release" ]; then
+      sed -i "s/OPENWRT_RELEASE=.*/OPENWRT_RELEASE=\"OpenWrt R${stamp} (By @COLDFISH build $(TZ=UTC-8 date '+%Y-%m-%d %H:%M'))\"/g" base-files/files/usr/lib/os-release
+      echo "  当前写入的编译时间: $(grep 'OPENWRT_RELEASE' base-files/files/usr/lib/os-release)"
+    fi
+  fi
+}
+
 summary() {
   [ -n "$GITHUB_STEP_SUMMARY" ] || return 0
   {
@@ -377,6 +422,10 @@ run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
 run_step "Argon 样式"   check_argon        handle_argon        optional
 run_step "Carbon logo"  check_carbon_logo  handle_carbon_logo  optional
+run_step "默认 IP"      check_default_ip   handle_default_ip   optional
+run_step "主机名"       check_hostname     handle_hostname     optional
+run_step "ttyd 免登录"  check_ttyd         handle_ttyd         optional
+run_step "版本信息"     check_branding     handle_branding     optional
 run_step "系统修补"     true               handle_syspatch     required
 
 summary
