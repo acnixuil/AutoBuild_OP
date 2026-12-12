@@ -155,6 +155,7 @@ jobs:
             echo "DEVICE_ARCH_PACKAGES=$DEVICE_ARCH_PACKAGES"
             echo "SUBNET=$SUBNET"
             echo "ARTIFACT_BASE_FINAL=${DEVICE_MODEL}-"
+            echo "RELEASE_TAG=${DEVICE_TARGET}-${DEVICE_SUBTARGET}"
           } >> $GITHUB_ENV
 
           echo "板型: $DEVICE_TARGET / $DEVICE_SUBTARGET，型号: $DEVICE_MODEL，Subnet: $SUBNET"
@@ -279,14 +280,14 @@ jobs:
           (github.event_name != 'workflow_dispatch' || github.event.inputs.make_release == 'true')
         uses: ncipollo/release-action@main
         with:
-          name: ${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
-          tag: ${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
+          name: ${{ env.RELEASE_TAG }}
+          tag: ${{ env.RELEASE_TAG }}
           allowUpdates: true
           replacesArtifacts: true
           token: ${{ secrets.GITHUB_TOKEN }}
           artifacts: ${{ env.OPENWRT_PATH }}/artifact/firmware/*
           body: |
-            `${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}`
+            `${{ env.RELEASE_TAG }}`
             `${{ env.REPO_URL }}`
             `${{ env.OPENWRT_REF }}`
             `${{ env.KERNEL }}`
@@ -306,7 +307,7 @@ jobs:
         if: steps.compile.outputs.status == 'success'
         run: |
           DT=$(date '+%Y-%m-%d %H:%M')
-          DL_LINK="https://github.com/${{ github.repository }}/releases/tag/${DEVICE_MODEL}"
+          DL_LINK="https://github.com/${{ github.repository }}/releases/tag/${RELEASE_TAG}"
 
           END_TIME=$(date +%s)
           START_TIME=${{ steps.build_start.outputs.timestamp }}
