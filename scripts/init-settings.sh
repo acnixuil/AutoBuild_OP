@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# 默认主题：25.12 及以上用 footstrap
+# 默认主题：25.x 且编了 footstrap 用它；版本够但没编的一律 bootstrap，避免 argon/carbon 抢默认
 REL=$(sed -n "s/^DISTRIB_RELEASE='\\([0-9]*\\)\..*/\1/p" /etc/openwrt_release)
 if [ "${REL:-0}" -ge 25 ] && [ -d /www/luci-static/footstrap ]; then
     uci set luci.main.mediaurlbase='/luci-static/footstrap'
@@ -29,12 +29,16 @@ uci set momo.proxy.proxy_tcp_dport='21 22 80 110 143 194 443 465 853 993 995 808
 uci set momo.proxy.proxy_udp_dport='123 443 8443'
 uci commit momo
 
-uci set footstrap.settings.palette='forum'
-uci commit footstrap
+if [ -d /www/luci-static/footstrap ]; then
+    uci set footstrap.settings.palette='forum'
+    uci commit footstrap
+fi
 
-uci set argon.@global[0].mode='dark'
-uci set argon.@global[0].online_wallpaper='none'
-uci commit argon
+if [ -d /www/luci-static/argon ]; then
+    uci set argon.@global[0].mode='dark'
+    uci set argon.@global[0].online_wallpaper='none'
+    uci commit argon
+fi
 
 uci delete dropbear.main.DirectInterface
 uci delete dropbear.main.Interface

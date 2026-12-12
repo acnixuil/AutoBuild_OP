@@ -17,8 +17,8 @@ jobs:
     uses: ./.github/workflows/Build-OpenWrt.yml
     secrets: inherit
     with:
-      config_file: "ipq6000/nn6000v2.config"
-      rename_prefix: ""
+      config_file: "ipq6000/nn_nowifi.config"
+      rename_prefix: "nowifi-"
       default_subnet: "3"
       hostname: "openwrt"
       custom_script: "ipq6000/custom.sh"
