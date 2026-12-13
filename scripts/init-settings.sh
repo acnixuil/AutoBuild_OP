@@ -34,12 +34,6 @@ if [ -d /www/luci-static/footstrap ]; then
     uci commit footstrap
 fi
 
-if [ -d /www/luci-static/argon ]; then
-    uci set argon.@global[0].mode='dark'
-    uci set argon.@global[0].online_wallpaper='none'
-    uci commit argon
-fi
-
 uci delete dropbear.main.DirectInterface
 uci delete dropbear.main.Interface
 uci commit dropbear
