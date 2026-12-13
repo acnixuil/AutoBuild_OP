@@ -164,32 +164,6 @@ handle_momo() {
   return 0
 }
 
-check_adguard() { [ -d "./luci-app-adguardhome" ]; }
-handle_adguard() {
-  local agh_dir="luci-app-adguardhome/root/usr/bin"
-  mkdir -p "./$agh_dir"
-  local agh_core
-  local agh_api
-  agh_api=$(curl -sL "${GH_AUTH[@]}" https://api.github.com/repos/AdguardTeam/AdGuardHome/releases/latest || true)
-  agh_core=$(printf '%s' "$agh_api" | grep "browser_download_url" | grep -oE "https://[^\"]*AdGuardHome_linux_${ARCH}\.tar\.gz" | sed -n '1p')
-  [ -n "$agh_core" ] || return 1
-
-  local tmp_dir
-  tmp_dir=$(mktemp -d)
-  if curl -sL "$agh_core" | tar -xzf - -C "$tmp_dir"; then
-    local agh_bin
-    agh_bin=$(find "$tmp_dir" -type f -name "AdGuardHome" | head -n 1)
-    [ -n "$agh_bin" ] && [ -f "$agh_bin" ] || { rm -rf "$tmp_dir"; return 1; }
-    mv -f "$agh_bin" "./$agh_dir/AdGuardHome"
-    chmod +x "./$agh_dir/AdGuardHome"
-  else
-    rm -rf "$tmp_dir"
-    return 1
-  fi
-  rm -rf "$tmp_dir"
-  return 0
-}
-
 check_singbox() { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
 handle_singbox() {
   [ -f "$PATCH_DIR/sing-box/Makefile" ] || return 1
@@ -301,12 +275,15 @@ handle_lucky() {
 
 check_argon() { [ -d "./luci-theme-argon" ]; }
 handle_argon() {
-  cp -f "$GITHUB_WORKSPACE/images/bg1.jpg" "luci-theme-argon/htdocs/luci-static/argon/img/bg1.jpg" 2>/dev/null || true
+  # v3 从主题包的 background/ 目录取自定义壁纸
+  mkdir -p luci-theme-argon/htdocs/luci-static/argon/background
+  cp -f "$GITHUB_WORKSPACE/images/bg1.jpg" "luci-theme-argon/htdocs/luci-static/argon/background/bg1.jpg" 2>/dev/null || true
   local css_files
   css_files=$(find luci-theme-argon -type f -iname "*.css")
   [ -n "$css_files" ] && sed -i "/font-weight:/ { /important/! { /\/\*/! s/:.*/: var(--font-weight);/ } }" $css_files
-  if [ -f "luci-app-argon-config/root/etc/config/argon" ]; then
-    sed -i "s/primary '.*'/primary '#31a1a1'/; s/'0.2'/'0.5'/; s/'600'/'normal'/" "luci-app-argon-config/root/etc/config/argon"
+  # v3 起主题设置内置在 luci-theme-argon/root/etc/config/argon
+  if [ -f "luci-theme-argon/root/etc/config/argon" ]; then
+    sed -i "s/primary '.*'/primary '#31a1a1'/; s/'0.2'/'0.5'/; s/'600'/'normal'/" "luci-theme-argon/root/etc/config/argon"
   fi
   return 0
 }
@@ -416,7 +393,6 @@ run_step "OpenClash"    check_openclash    handle_openclash    required
 run_step "Nikki"        check_nikki        handle_nikki        optional
 run_step "Nikki Concord" check_nikki_concord handle_nikki_concord required
 run_step "Momo"         check_momo         handle_momo         optional
-run_step "AdGuardHome"  check_adguard      handle_adguard      optional
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required

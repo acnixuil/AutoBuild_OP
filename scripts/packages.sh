@@ -45,7 +45,7 @@ fi
 # 下面会自己克隆一份到 package/，feeds 里若也有同名包会造成重复定义，先删干净。
 section "清理 feeds 同名插件"
 
-for pkg in openclash lucky adguardhome argon rtp2httpd luci-theme-carbon oxidns; do
+for pkg in openclash lucky argon rtp2httpd luci-theme-carbon oxidns; do
     find ../feeds -name "*${pkg}*" -exec rm -rf {} + 2>/dev/null
 done
 
@@ -70,10 +70,9 @@ git_sparse_clone() {
 }
 
 # --- 代理与拦截 ---
-section "OpenClash / AdGuardHome"
+section "OpenClash"
 
 git_sparse_clone dev https://github.com/vernesong/OpenClash luci-app-openclash
-git clone --depth=1 --single-branch -b master https://github.com/acnixuil/luci-app-adguardhome.git luci-app-adguardhome
 
 # --- Lucky ---
 # 内核和前端分属两个仓库：内核取官方 gdy666 的 lucky/，前端取 sirpdboy 的 luci-app-lucky/。
@@ -84,17 +83,16 @@ git_sparse_clone main https://github.com/gdy666/luci-app-lucky lucky
 git_sparse_clone main https://github.com/sirpdboy/luci-app-lucky luci-app-lucky
 
 # --- 主题 ---
-section "LuCI 主题"
-
-git clone --depth=1 --single-branch -b master https://github.com/yhl452493373/luci-theme-argon luci-theme-argon
-git clone --depth=1 --single-branch -b master https://github.com/jerrykuku/luci-app-argon-config.git luci-app-argon-config
-
-# Carbon 只支持 ucode 版 LuCI（23.05 起）
+# Argon / Carbon 都要求 ucode 版 LuCI（23.05 起），低版本树不拉取
 if [ "$VERSION_NUM" -ge 2305 ]; then
-    log "添加 luci-theme-carbon"
+    section "LuCI 主题（>= 23.05）"
+    echo ">> 当前固件版本 ($DETECTED_VERSION) >= 23.05，拉取 Argon/Carbon"
+    # Argon 3.x 起设置内置在主题包，不再需要 luci-app-argon-config
+    git clone --depth=1 --single-branch -b master https://github.com/jerrykuku/luci-theme-argon.git luci-theme-argon
     git clone --depth=1 --single-branch -b main https://github.com/mrjoechen/luci-theme-carbon.git luci-theme-carbon
 else
-    echo ">> 当前固件版本 ($DETECTED_VERSION) < 23.05，跳过 luci-theme-carbon（需要 ucode 版 LuCI）"
+    section "LuCI 主题"
+    echo ">> 当前固件版本 ($DETECTED_VERSION) < 23.05，跳过 Argon/Carbon（需要 ucode 版 LuCI）"
 fi
 
 
