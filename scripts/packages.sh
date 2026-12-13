@@ -45,7 +45,7 @@ fi
 # 下面会自己克隆一份到 package/，feeds 里若也有同名包会造成重复定义，先删干净。
 section "清理 feeds 同名插件"
 
-for pkg in openclash lucky adguardhome argon rtp2httpd luci-theme-carbon; do
+for pkg in openclash lucky adguardhome argon rtp2httpd luci-theme-carbon oxidns; do
     find ../feeds -name "*${pkg}*" -exec rm -rf {} + 2>/dev/null
 done
 
@@ -123,6 +123,7 @@ if [ "$VERSION_NUM" -ge 2410 ]; then
     git clone --depth=1 --single-branch -b main https://github.com/sbwml/luci-app-diskman luci-app-diskman
     git clone --depth=1 --single-branch -b v5 https://github.com/sbwml/luci-app-mosdns.git mosdns
     git clone --depth=1 --single-branch -b master https://github.com/sbwml/v2ray-geodata.git v2ray-geodata
+    git clone --depth=1 --single-branch -b main https://github.com/svenshi/luci-app-oxidns.git luci-app-oxidns
 else
     echo ">> 当前固件版本 ($DETECTED_VERSION) < 24.10，跳过高版本专属插件"
 fi
