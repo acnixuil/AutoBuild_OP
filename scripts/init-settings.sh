@@ -31,6 +31,7 @@ uci commit momo
 
 if [ -d /www/luci-static/footstrap ]; then
     uci set footstrap.settings.palette='forum'
+    uci set footstrap.settings.darkmode='dark'
     uci commit footstrap
 fi
 

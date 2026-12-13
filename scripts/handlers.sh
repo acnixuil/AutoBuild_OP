@@ -164,6 +164,57 @@ handle_momo() {
   return 0
 }
 
+# 插件只带 LuCI 界面，内核要在 Core 页现装；这里把官方 full bundle 解进包的 root/，
+# 编固件时随 ipk 一起落盘（/usr/bin/oxidns、/etc/oxidns/config.yaml、WebUI）
+check_oxidns() {
+  [ -d "./luci-app-oxidns" ] || return 1
+  local cfg="${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/}${CONFIG_FILE:-}"
+  [ -f "$cfg" ] && grep -q '^CONFIG_PACKAGE_luci-app-oxidns=y' "$cfg"
+}
+handle_oxidns() {
+  local target
+  case "${ARCH}" in
+    amd64|x86_64) target="x86_64-unknown-linux-musl" ;;
+    arm64|aarch64) target="aarch64-unknown-linux-musl" ;;
+    386|i?86) target="i686-unknown-linux-musl" ;;
+    armv7*) target="armv7-unknown-linux-musleabihf" ;;
+    arm*) target="arm-unknown-linux-musleabihf" ;;
+    *) echo "  ✗ 没有 ${ARCH} 对应的 OxiDNS 发布包"; return 1 ;;
+  esac
+
+  local api tag
+  api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/svenshi/oxidns/releases/latest" || true)
+  tag=$(printf '%s' "$api" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*: *"//; s/"$//' | head -n 1)
+  [ -n "$tag" ] || { echo "  ✗ 取不到 OxiDNS 版本号"; return 1; }
+  echo "  OxiDNS 内核：${tag} (${target})"
+
+  local url="https://github.com/svenshi/oxidns/releases/download/${tag}/oxidns-${target}.tar.gz"
+  local tmp_dir
+  tmp_dir=$(mktemp -d)
+  if ! curl -fsSL -o "$tmp_dir/core.tar.gz" "$url" ||
+     ! tar -xzf "$tmp_dir/core.tar.gz" -C "$tmp_dir"; then
+    rm -rf "$tmp_dir"
+    return 1
+  fi
+
+  local magic
+  magic=$(head -c 4 "$tmp_dir/oxidns" | od -An -tx1 | cut -c2-12)
+  [ "$magic" = "7f 45 4c 46" ] || { rm -rf "$tmp_dir"; echo "  ✗ 下载的 oxidns 不是 ELF 二进制"; return 1; }
+
+  mkdir -p ./luci-app-oxidns/root/usr/bin ./luci-app-oxidns/root/etc/oxidns ./luci-app-oxidns/root/usr/share/oxidns
+  cp -f "$tmp_dir/oxidns" ./luci-app-oxidns/root/usr/bin/oxidns
+  chmod 755 ./luci-app-oxidns/root/usr/bin/oxidns
+  if [ -d "$tmp_dir/webui" ]; then
+    rm -rf ./luci-app-oxidns/root/usr/share/oxidns/webui
+    cp -r "$tmp_dir/webui" ./luci-app-oxidns/root/usr/share/oxidns/webui
+  fi
+  [ -f "$tmp_dir/config.yaml" ] && cp -f "$tmp_dir/config.yaml" ./luci-app-oxidns/root/etc/oxidns/config.yaml
+  # WebUI 用绝对路径，不依赖工作目录里的软链
+  sed -i 's#^\( *\)root: "\./webui"#\1root: "/usr/share/oxidns/webui"#' ./luci-app-oxidns/root/etc/oxidns/config.yaml
+  rm -rf "$tmp_dir"
+  return 0
+}
+
 check_singbox() { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
 handle_singbox() {
   [ -f "$PATCH_DIR/sing-box/Makefile" ] || return 1
@@ -393,6 +444,7 @@ run_step "OpenClash"    check_openclash    handle_openclash    required
 run_step "Nikki"        check_nikki        handle_nikki        optional
 run_step "Nikki Concord" check_nikki_concord handle_nikki_concord required
 run_step "Momo"         check_momo         handle_momo         optional
+run_step "OxiDNS 内核"  check_oxidns       handle_oxidns       required
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
