@@ -50,27 +50,4 @@ uci commit attendedsysupgrade
 
 grep -q "/etc/lucky/" /etc/sysupgrade.conf || echo "/etc/lucky/" >> /etc/sysupgrade.conf
 
-# nn6000v2 单颗 RGB 状态灯：默认蓝色常亮，红/绿关闭（DTS 已修正为 ACTIVE_LOW，亮度 1 即点亮）
-if [ "$(cat /tmp/sysinfo/board_name 2>/dev/null)" = "link,nn6000-v2" ]; then
-    uci -q delete system.led_red
-    uci -q delete system.led_green
-    uci -q delete system.led_blue
-    uci set system.led_blue=led
-    uci set system.led_blue.name='状态灯蓝色'
-    uci set system.led_blue.sysfs='blue:status'
-    uci set system.led_blue.trigger='none'
-    uci set system.led_blue.default='1'
-    uci set system.led_red=led
-    uci set system.led_red.name='状态灯红色'
-    uci set system.led_red.sysfs='red:status'
-    uci set system.led_red.trigger='none'
-    uci set system.led_red.default='0'
-    uci set system.led_green=led
-    uci set system.led_green.name='状态灯绿色'
-    uci set system.led_green.sysfs='green:status'
-    uci set system.led_green.trigger='none'
-    uci set system.led_green.default='0'
-    uci commit system
-fi
-
 exit 0
