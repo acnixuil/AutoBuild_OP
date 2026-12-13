@@ -378,6 +378,13 @@ handle_syspatch() {
 
   [ -f "$zt_menu" ] && sed -i 's/vpn/services/g' "$zt_menu"
   [ -f "$upnp_po" ] && sed -i 's/msgstr "UPnP IGD 和 PCP\/NAT-PMP"/msgstr "UPnP"/' "$upnp_po"
+
+  local nn_dts="target/linux/qualcommax/files/arch/arm64/boot/dts/qcom/ipq6000-nn6000-v2.dts"
+  local led_fix="$PATCH_DIR/nn6000v2/led-active-low.dtsi"
+  if [ -f "$nn_dts" ] && [ -f "$led_fix" ] && ! grep -q 'NN6000V2_LED_ACTIVE_LOW' "$nn_dts"; then
+    { echo; cat "$led_fix"; } >> "$nn_dts"
+    echo "  DTS: nn6000v2 RGB 状态灯极性修正已追加"
+  fi
   return 0
 }
 

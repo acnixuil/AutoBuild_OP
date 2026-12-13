@@ -1,0 +1,17 @@
+/* NN6000V2_LED_ACTIVE_LOW
+ * NN6000 v2 的单颗 RGB 状态灯实际为低电平点亮，但共享的
+ * ipq6000-link.dtsi 把三个 GPIO 都声明成了 ACTIVE_HIGH，
+ * 导致 sysfs/LuCI 的开与关语义反相（写 1 灭、写 0 亮）。
+ * 仅覆盖 v2，避免影响共用该 dtsi 的 v1。
+ */
+&led_status_red {
+	gpios = <&tlmm 50 GPIO_ACTIVE_LOW>;
+};
+
+&led_status_green {
+	gpios = <&tlmm 70 GPIO_ACTIVE_LOW>;
+};
+
+&led_status_blue {
+	gpios = <&tlmm 69 GPIO_ACTIVE_LOW>;
+};
