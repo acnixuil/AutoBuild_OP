@@ -3,15 +3,19 @@
  * ipq6000-link.dtsi 把三个 GPIO 都声明成了 ACTIVE_HIGH，
  * 导致 sysfs/LuCI 的开与关语义反相（写 1 灭、写 0 亮）。
  * 仅覆盖 v2，避免影响共用该 dtsi 的 v1。
+ * 同时把开机默认态改成蓝亮、红/绿灭（上游默认红亮）。
  */
 &led_status_red {
 	gpios = <&tlmm 50 GPIO_ACTIVE_LOW>;
+	default-state = "off";
 };
 
 &led_status_green {
 	gpios = <&tlmm 70 GPIO_ACTIVE_LOW>;
+	default-state = "off";
 };
 
 &led_status_blue {
 	gpios = <&tlmm 69 GPIO_ACTIVE_LOW>;
+	default-state = "on";
 };
