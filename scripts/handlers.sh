@@ -306,9 +306,8 @@ handle_lucky() {
   local site='https://release.66666.host'
   local page ver sums hash_arm64 hash_x86
   page=$(curl -fsSL "$site/" || true)
-  for ver in $(printf '%s' "$page" | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -uVr | sed -n '1,3p'); do
-    ver="${ver#v}"
-    sums=$(curl -fsSL "$site/v$ver/${ver}_xiaojv/checksums.txt" | tr -d '\r' || true)
+  for ver in $(printf '%s' "$page" | grep -oE 'href="\./v[0-9]+\.[0-9]+\.[0-9]+/"' | sed -E 's#^href="\./v##; s#/"$##' | sort -uVr | sed -n '1,3p'); do
+    sums=$(curl -fsSL "$site/v$ver/${ver}_xiaojv/checksums.txt" 2>/dev/null | tr -d '\r' || true)
     hash_arm64=$(printf '%s\n' "$sums" | sed -n "s#^\([0-9a-f]\{64\}\)  lucky_${ver}_Linux_arm64_xiaojv\.tar\.gz\$#\1#p")
     hash_x86=$(printf '%s\n' "$sums" | sed -n "s#^\([0-9a-f]\{64\}\)  lucky_${ver}_Linux_x86_64_xiaojv\.tar\.gz\$#\1#p")
     [ -n "$hash_arm64" ] && [ -n "$hash_x86" ] && break
