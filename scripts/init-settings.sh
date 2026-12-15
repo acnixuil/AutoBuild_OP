@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# 默认主题：25.x 且编了 footstrap 用它；版本够但没编的一律 bootstrap，避免 argon/carbon 抢默认
+# 默认主题：25.x 且编了 footstrap 用它；版本够但没编的一律 bootstrap，避免 carbon 抢默认
 REL=$(sed -n "s/^DISTRIB_RELEASE='\\([0-9]*\\)\..*/\1/p" /etc/openwrt_release)
 if [ "${REL:-0}" -ge 25 ] && [ -d /www/luci-static/footstrap ]; then
     uci set luci.main.mediaurlbase='/luci-static/footstrap'

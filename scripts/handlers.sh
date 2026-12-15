@@ -323,21 +323,6 @@ handle_lucky() {
   return 0
 }
 
-check_argon() { [ -d "./luci-theme-argon" ]; }
-handle_argon() {
-  # v3 从主题包的 background/ 目录取自定义壁纸
-  mkdir -p luci-theme-argon/htdocs/luci-static/argon/background
-  cp -f "$GITHUB_WORKSPACE/images/bg1.jpg" "luci-theme-argon/htdocs/luci-static/argon/background/bg1.jpg" 2>/dev/null || true
-  # v3 起设置内置在主题包里：默认深色，暗黑主色单独改，亮色主色保留默认
-  local argon_cfg=luci-theme-argon/root/etc/config/argon
-  if [ -f "$argon_cfg" ]; then
-    sed -i -e "s/option mode '.*'/option mode 'dark'/" \
-           -e "s/option dark_primary_mode '.*'/option dark_primary_mode 'custom'/" \
-           -e "s/option dark_primary '.*'/option dark_primary '#31a1a1'/" "$argon_cfg"
-  fi
-  return 0
-}
-
 # Carbon 自动挑 /www/luci-static/carbon/custom/ 下第一张 logo.*，预置 logo.gif 等同界面里已上传
 check_carbon_logo() { [ -d "./luci-theme-carbon" ]; }
 handle_carbon_logo() {
@@ -464,7 +449,6 @@ run_step "OxiDNS 内核"  check_oxidns       handle_oxidns       required
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
-run_step "Argon 样式"   check_argon        handle_argon        optional
 run_step "Carbon logo"  check_carbon_logo  handle_carbon_logo  optional
 run_step "默认 IP"      check_default_ip   handle_default_ip   optional
 run_step "主机名"       check_hostname     handle_hostname     optional
