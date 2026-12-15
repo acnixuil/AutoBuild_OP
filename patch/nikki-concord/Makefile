@@ -4,7 +4,7 @@ PKG_NAME:=luci-app-nikki-concord
 PKG_VERSION:=__NIKKI_VER__
 PKG_RELEASE:=__NIKKI_REL__
 PKG_LICENSE:=GPL-3.0-or-later
-PKG_MAINTAINER:=ParadoxKr
+PKG_MAINTAINER:=user-7392
 
 RSTRIP:=:
 
@@ -17,8 +17,8 @@ define Package/luci-app-nikki-concord
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
   TITLE:=Nikki Concord（Concord 内核 + LuCI + Zashboard）
-  URL:=https://github.com/ParadoxKr/nikki-concord
-  DEPENDS:=+luci-base +rpcd-mod-ucode +ca-bundle +curl +yq +ip-full +jsonfilter +firewall4 +nftables-json +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy
+  URL:=https://github.com/user-7392/nikki-concord
+  DEPENDS:=+luci-base +rpcd-mod-ucode +ucode-mod-uci +ca-bundle +curl +yq +busybox +ip-full +jsonfilter +firewall4 +nftables-json +kmod-inet-diag +kmod-nft-socket +kmod-nft-tproxy +kmod-tun +kmod-dummy
 endef
 
 define Package/luci-app-nikki-concord/description

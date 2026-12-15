@@ -353,7 +353,7 @@ handle_nikki_concord() {
   mkdir -p ./luci-app-nikki-concord
   cp -f "$PATCH_DIR/nikki-concord/"* ./luci-app-nikki-concord/
   local api tag ver rel url
-  api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/ParadoxKr/nikki-concord/releases?per_page=10" || true)
+  api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/user-7392/nikki-concord/releases?per_page=10" || true)
   tag=$(printf '%s' "$api" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"v//; s/"$//' | grep -v lgbm | sed -n '1p')
   if [ -z "$tag" ]; then
     echo "  ✗ 取不到 nikki-concord 的 release 标签"
@@ -361,7 +361,7 @@ handle_nikki_concord() {
   fi
   ver=${tag%-r*}
   rel=${tag##*-r}
-  url="https://github.com/ParadoxKr/nikki-concord/releases/download/v${tag}/luci-app-nikki-concord-${tag}_\$(ARCH_PACKAGES).ipk"
+  url="https://github.com/user-7392/nikki-concord/releases/download/v${tag}/luci-app-nikki-concord-${tag}_\$(ARCH_PACKAGES).ipk"
   sed -i "s#__NIKKI_VER__#${ver}#; s#__NIKKI_REL__#${rel}#; s#__NIKKI_URL__#${url}#" ./luci-app-nikki-concord/Makefile
   if grep -q '__NIKKI_' ./luci-app-nikki-concord/Makefile; then
     echo "  ✗ Makefile 占位符没替换完"
@@ -369,6 +369,15 @@ handle_nikki_concord() {
   fi
   echo "  Nikki Concord：v${tag}（${ver}-r${rel}）"
   return 0
+}
+
+# 用 metacubex/yq 精简分支（只有 YAML/JSON，体积约为上游三分之一）直接替换 feed 原版 yq；
+# nikki 与 luci-app-nikki-concord 都依赖 yq，其他选了 yq 的机型一并替换
+check_yq() {
+  [ -f "$PATCH_DIR/yq/Makefile" ] && [ -f "../feeds/packages/utils/yq/Makefile" ]
+}
+handle_yq() {
+  cp -f "$PATCH_DIR/yq/Makefile" ../feeds/packages/utils/yq/Makefile
 }
 
 handle_syspatch() {
@@ -450,6 +459,7 @@ cd "$PKG_PATCH" || exit 1
 run_step "OpenClash"    check_openclash    handle_openclash    required
 run_step "Nikki"        check_nikki        handle_nikki        optional
 run_step "Nikki Concord" check_nikki_concord handle_nikki_concord required
+run_step "yq 精简版"    check_yq           handle_yq           required
 run_step "Momo"         check_momo         handle_momo         optional
 run_step "OxiDNS 内核"  check_oxidns       handle_oxidns       required
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
