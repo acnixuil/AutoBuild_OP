@@ -221,7 +221,10 @@ jobs:
           chmod +x files/etc/uci-defaults/99-init-settings
           grep -n 'network.lan.ipaddr' files/etc/uci-defaults/99-init-settings
 
-          make -j"$(nproc)" || make -j1 || make -j1 V=s
+          if ! make -j"$(nproc)"; then
+            echo "::warning::并行编译失败，使用并行 V=s 重试以获取详细日志"
+            make -j"$(nproc)" V=s
+          fi
           echo "status=success" >> $GITHUB_OUTPUT
 
       - name: 整理固件
