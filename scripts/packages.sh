@@ -120,8 +120,14 @@ if [ "$VERSION_NUM" -ge 2410 ]; then
     git clone --depth=1 --single-branch -b v5 https://github.com/sbwml/luci-app-mosdns.git mosdns
     git clone --depth=1 --single-branch -b master https://github.com/sbwml/v2ray-geodata.git v2ray-geodata
     git clone --depth=1 --single-branch -b main https://github.com/svenshi/luci-app-oxidns.git luci-app-oxidns
+else
+    echo ">> 当前固件版本 ($DETECTED_VERSION) < 24.10，跳过高版本专属插件"
+fi
 
-    HONK_CFG="${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/}${CONFIG_FILE:-}"
+# --- honk ---
+# 上游只提供 OpenWrt 25.12+ 的 apk 包，且 honk 需要 6.12+ 内核。
+HONK_CFG="${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/}${CONFIG_FILE:-}"
+if [ "$VERSION_NUM" -ge 2512 ]; then
     if [ -f "$HONK_CFG" ] && grep -qE '^CONFIG_PACKAGE_(luci-app-honk|honk)=y' "$HONK_CFG"; then
         section "honk"
         git_sparse_clone main https://github.com/daeuniverse/openwrt-packages.git \
@@ -130,5 +136,5 @@ if [ "$VERSION_NUM" -ge 2410 ]; then
         echo ">> 当前配置未启用 honk，跳过"
     fi
 else
-    echo ">> 当前固件版本 ($DETECTED_VERSION) < 24.10，跳过高版本专属插件"
+    echo ">> 当前固件版本 ($DETECTED_VERSION) < 25.12，跳过 honk"
 fi
