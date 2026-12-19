@@ -46,6 +46,10 @@ PKG_PATCH="$GITHUB_WORKSPACE/openwrt/package"
 PATCH_DIR="$GITHUB_WORKSPACE/patch"
 GH_AUTH=()
 if [ -n "${GH_TOKEN:-}" ]; then GH_AUTH=(-H "Authorization: Bearer $GH_TOKEN"); fi
+CONFIG_PATH="${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/}${CONFIG_FILE:-}"
+config_pkg_enabled() {
+  [ -f "$CONFIG_PATH" ] && grep -q "^CONFIG_PACKAGE_${1}=y" "$CONFIG_PATH"
+}
 
 # ---- 调度器：处理日志、状态、可选/必需 ----
 # run_step <名称> <条件检查函数> <执行函数> [required]
@@ -100,7 +104,7 @@ download_ui() {
   return 1
 }
 
-check_openclash() { [ -d "./luci-app-openclash" ]; }
+check_openclash() { [ -d "./luci-app-openclash" ] && config_pkg_enabled luci-app-openclash; }
 handle_openclash() {
   local core_arch
   case "${ARCH}" in
@@ -145,7 +149,7 @@ handle_openclash() {
   return 0
 }
 
-check_nikki() { [ -d "./nikki" ]; }
+check_nikki() { [ -d "./nikki" ] && { config_pkg_enabled luci-app-nikki || config_pkg_enabled nikki; }; }
 handle_nikki() {
   download_ui "./nikki/luci-app-nikki/root/etc/nikki/run/ui" || return 1
   cd ./nikki/luci-app-nikki/root/etc/nikki/run || return 1
@@ -157,7 +161,7 @@ handle_nikki() {
   return 0
 }
 
-check_momo() { [ -d "./momo" ]; }
+check_momo() { [ -d "./momo" ] && { config_pkg_enabled luci-app-momo || config_pkg_enabled momo; }; }
 handle_momo() {
   mkdir -p ./momo/luci-app-momo/root/etc/momo/run
   download_ui "./momo/luci-app-momo/root/etc/momo/run/ui" || return 1
@@ -215,7 +219,10 @@ handle_oxidns() {
   return 0
 }
 
-check_singbox() { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
+check_singbox() {
+  { config_pkg_enabled sing-box || config_pkg_enabled momo; } &&
+    { [ "$ARCH" = "arm64" ] || [ "$ARCH" = "amd64" ]; }
+}
 handle_singbox() {
   [ -f "$PATCH_DIR/sing-box/Makefile" ] || return 1
   rm -rf ../feeds/packages/net/sing-box
@@ -355,13 +362,23 @@ handle_nikki_concord() {
   return 0
 }
 
-# 用 metacubex/yq 精简分支（只有 YAML/JSON，体积约为上游三分之一）直接替换 feed 原版 yq；
-# nikki 与 luci-app-nikki-concord 都依赖 yq，其他选了 yq 的机型一并替换
+# 无论哪个插件依赖 yq，只要编译 yq 就统一用 metacubex/yq 精简分支（只有 YAML/JSON，体积约为上游三分之一）：
+# 清掉 feed 里的 yq 包和 package/feeds 下的安装软链，再以本地 package/yq 顶替，避免回退到上游 yq
 check_yq() {
-  [ -f "$PATCH_DIR/yq/Makefile" ] && [ -f "../feeds/packages/utils/yq/Makefile" ]
+  [ -f "$PATCH_DIR/yq/Makefile" ]
 }
 handle_yq() {
-  cp -f "$PATCH_DIR/yq/Makefile" ../feeds/packages/utils/yq/Makefile
+  local d
+  while IFS= read -r d; do
+    if [ -f "$d/Makefile" ] && grep -q '^PKG_NAME:=yq$' "$d/Makefile"; then
+      rm -rf "$d"
+    fi
+  done < <(find ../feeds -maxdepth 4 -type d -name yq 2>/dev/null)
+  find ./feeds -maxdepth 2 -mindepth 2 -name yq -exec rm -rf {} + 2>/dev/null
+  rm -rf ./yq
+  mkdir -p ./yq
+  cp -f "$PATCH_DIR/yq/Makefile" ./yq/Makefile || return 1
+  grep -q 'github.com/metacubex/yq' ./yq/Makefile
 }
 
 handle_syspatch() {
