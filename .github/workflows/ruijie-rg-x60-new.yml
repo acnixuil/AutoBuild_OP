@@ -7,8 +7,8 @@ on:
         description: "默认IP地址: 192.168.[X].1"
         required: false
         default: "2"
-  schedule:
-    - cron: '45 19 * * 5'
+  # schedule:
+  #   - cron: '45 19 * * 5'
 
 permissions:
   contents: write
