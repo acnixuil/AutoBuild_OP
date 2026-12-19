@@ -377,6 +377,13 @@ handle_honk() {
   return 0
 }
 
+check_vmlinux_btf() { [ -d "./vmlinux-btf-builtin" ] && config_pkg_enabled vmlinux-btf-builtin; }
+handle_vmlinux_btf() {
+  [ -f "$PATCH_DIR/vmlinux-btf-builtin/Makefile" ] || return 1
+  cp -f "$PATCH_DIR/vmlinux-btf-builtin/Makefile" ./vmlinux-btf-builtin/Makefile || return 1
+  grep -q 'btf_encode_detached' ./vmlinux-btf-builtin/Makefile
+}
+
 # Carbon 自动挑 /www/luci-static/carbon/custom/ 下第一张 logo.*，预置 logo.gif 等同界面里已上传
 check_carbon_logo() { [ -d "./luci-theme-carbon" ]; }
 handle_carbon_logo() {
@@ -513,6 +520,7 @@ run_step "OxiDNS 内核"  check_oxidns       handle_oxidns       required
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
 run_step "honk 预编译包" check_honk        handle_honk         required
+run_step "外部 BTF"     check_vmlinux_btf handle_vmlinux_btf required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
 run_step "Carbon logo"  check_carbon_logo  handle_carbon_logo  optional
 run_step "默认 IP"      check_default_ip   handle_default_ip   optional
