@@ -330,6 +330,53 @@ handle_lucky() {
   return 0
 }
 
+check_honk() { [ -d "./honk" ] && { config_pkg_enabled luci-app-honk || config_pkg_enabled honk; }; }
+handle_honk() {
+  [ -f "$PATCH_DIR/honk/Makefile" ] || return 1
+  cp -f "$PATCH_DIR/honk/Makefile" ./honk/Makefile || return 1
+  local f target
+  for f in files/honk.init files/honk.config files/honk.uci-defaults files/config.dae; do
+    [ -f "./honk/$f" ] || { echo "  ✗ 缺少 honk 上游文件：$f"; return 1; }
+  done
+  case "${ARCH}" in
+    arm64|aarch64) target="aarch64-unknown-linux-musl" ;;
+    amd64|x86_64) target="x86_64-unknown-linux-musl" ;;
+    *) echo "  ✗ honk 预编译包不支持架构 ${ARCH}"; return 1 ;;
+  esac
+
+  # 上游还在高频更新，每次编译取最新的正式版本标签（v*），跳过 debug 测试构建
+  local api tag sums hash_arm src_arm hash_x86 src_x86
+  api=$(curl -fsSL "${GH_AUTH[@]}" "https://api.github.com/repos/daeuniverse/honk/releases?per_page=20" || true)
+  for tag in $(printf '%s' "$api" | grep -o '"tag_name": *"[^"]*"' | sed 's/.*: *"//; s/"$//' | grep -E '^v[0-9]' | head -n 3); do
+    if ! sums=$(curl -fsSL "https://github.com/daeuniverse/honk/releases/download/${tag}/SHA256SUMS" 2>/dev/null | tr -d '\r'); then
+      echo "  ✗ 取不到 honk ${tag} 的 SHA256SUMS"
+      return 1
+    fi
+    read -r hash_arm src_arm <<< "$(printf '%s\n' "$sums" | grep -E '^[0-9a-f]{64}[[:space:]]+.*aarch64-unknown-linux-musl-full\.tar\.gz$' | head -n 1)"
+    read -r hash_x86 src_x86 <<< "$(printf '%s\n' "$sums" | grep -E '^[0-9a-f]{64}[[:space:]]+.*x86_64-unknown-linux-musl-full\.tar\.gz$' | head -n 1)"
+    [ -n "$hash_arm" ] && [ -n "$hash_x86" ] && break
+    tag=''
+  done
+  if [ -z "$tag" ]; then
+    echo "  ✗ 取不到 honk 最新 release 或资产校验和"
+    return 1
+  fi
+
+  local ver src hash
+  case "$target" in
+    aarch64*) src="$src_arm"; hash="$hash_arm" ;;
+    x86_64*) src="$src_x86"; hash="$hash_x86" ;;
+  esac
+  ver=$(printf '%s' "$tag" | sed -E 's/^v//; s/-/_/g; s/(_[A-Za-z]+)\./\1/')
+  sed -i "s#__HONK_VERSION__#${ver}#g; s#__HONK_TAG__#${tag}#g; s#__HONK_TARGET__#${target}#g; s#__HONK_SOURCE__#${src}#g; s#__HONK_HASH__#${hash}#g" ./honk/Makefile || return 1
+  if grep -q '__HONK_' ./honk/Makefile; then
+    echo "  ✗ honk Makefile 占位符没替换完"
+    return 1
+  fi
+  echo "  honk 版本 ${tag}（官方预编译 ${target}，${src}）"
+  return 0
+}
+
 # Carbon 自动挑 /www/luci-static/carbon/custom/ 下第一张 logo.*，预置 logo.gif 等同界面里已上传
 check_carbon_logo() { [ -d "./luci-theme-carbon" ]; }
 handle_carbon_logo() {
@@ -465,6 +512,7 @@ run_step "Momo"         check_momo         handle_momo         optional
 run_step "OxiDNS 内核"  check_oxidns       handle_oxidns       required
 run_step "Lucky 核心"   check_lucky        handle_lucky        required
 run_step "sing-box"     check_singbox      handle_singbox      required
+run_step "honk 预编译包" check_honk        handle_honk         required
 run_step "Tailscale"    check_tailscale    handle_tailscale    required
 run_step "Carbon logo"  check_carbon_logo  handle_carbon_logo  optional
 run_step "默认 IP"      check_default_ip   handle_default_ip   optional
